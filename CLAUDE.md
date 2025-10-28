@@ -17,7 +17,8 @@ This is a Google Apps Script project that creates a TradingView-style portfolio 
 - **Error Handling**: Added comprehensive error handling for malformed Change column data with logging
 - **Stock Names**: Tooltips now display company names (Column D) alongside ticker symbols
 - **Daily Gain Mode**: Added a “Daily $” tab that sizes tiles by absolute daily gain/loss while keeping colors tied to intraday percent moves
-- **Privacy Toggle**: Introduced a privacy mode button that masks monetary/percentage values and disables tooltips until re-enabled
+- **Total Gain Mode**: Added a “Total $” tab that sizes tiles by absolute unrealised + realised gain/loss while coloring by total gain percentage
+- **Privacy Toggle**: Privacy button now cycles through Partial (showing only ticker/price/change) and Full (blank tiles/logos) modes, with tooltips disabled whenever privacy is active
 
 **Technical Changes:**
 - Backend now reads columns B through AD (previously B-P) to include all market metrics

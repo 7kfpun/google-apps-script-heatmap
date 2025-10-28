@@ -396,6 +396,7 @@
                     <button class="toggle-btn active" id="btnDaily" onclick="toggleMetric('daily')">Daily %</button>
                     <button class="toggle-btn" id="btnTotal" onclick="toggleMetric('total')">Total Gain %</button>
                     <button class="toggle-btn" id="btnDailyAmount" onclick="toggleMetric('dailyAmount')">Daily $</button>
+                    <button class="toggle-btn" id="btnTotalAmount" onclick="toggleMetric('totalAmount')">Total $</button>
                 </div>
                 <button class="btn" id="privacyBtn" onclick="togglePrivacy()">🙈 Privacy</button>
                 <button class="btn" onclick="refreshHeatmap()">🔄 Refresh</button>
@@ -417,9 +418,18 @@
     <script>
         // Global state
         const PRIVACY_PLACEHOLDER = '••••';
+        const PRIVACY_LABELS = ['🙈 Privacy', '🙈 Partial', '🚫 Hidden'];
+
+        function isPrivacyFull() {
+            return privacyLevel === 2;
+        }
+
+        function isPrivacyEnabled() {
+            return privacyLevel > 0;
+        }
         let portfolioData = [];
         let currentMetric = 'daily';
-        let privacyMode = false;
+        let privacyLevel = 0; // 0=off, 1=partial, 2=full
         let portfolioTotalValue = 0;
 
         // Logo URLs mapping
@@ -589,7 +599,7 @@
 
         function updateStats(data, totalValue) {
             portfolioTotalValue = totalValue;
-            document.getElementById('totalValue').textContent = privacyMode ? PRIVACY_PLACEHOLDER : formatCurrency(totalValue);
+            document.getElementById('totalValue').textContent = isPrivacyEnabled() ? PRIVACY_PLACEHOLDER : formatCurrency(totalValue);
             document.getElementById('holdingsCount').textContent = data.length;
             document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString();
         }
@@ -631,7 +641,7 @@
             Daily Gain Amount (tile size = |USD gain|)
           </div>
         `;
-            } else {
+            } else if (metric === 'total') {
                 legend.innerHTML = `
           <div style="display: flex; align-items: center; gap: 12px; width: 100%; max-width: 700px; margin: 0 auto;">
             <span style="font-size: 12px; min-width: 60px;">-300%</span>
@@ -648,6 +658,25 @@
             Total Gain/Loss
           </div>
         `;
+            } else if (metric === 'totalAmount') {
+                legend.innerHTML = `
+          <div style="display: flex; align-items: center; gap: 12px; width: 100%; max-width: 700px; margin: 0 auto;">
+            <span style="font-size: 12px; min-width: 70px;">-$100K</span>
+            <div style="flex: 1; height: 24px; background: linear-gradient(to right,
+              rgb(180, 30, 30),
+              rgb(140, 55, 55),
+              rgb(100, 105, 115),
+              rgb(40, 180, 110),
+              rgb(5, 250, 105)
+            ); border-radius: 4px; border: 1px solid rgba(255,255,255,0.1);"></div>
+            <span style="font-size: 12px; min-width: 70px; text-align: right;">+$100K</span>
+          </div>
+          <div style="text-align: center; margin-top: 8px; font-size: 11px; opacity: 0.7;">
+            Total Gain Amount (tile size = |USD gain|)
+          </div>
+        `;
+            } else {
+                legend.textContent = '';
             }
         }
 
@@ -718,6 +747,17 @@
                 return 1;
             }
 
+            if (metric === 'totalAmount') {
+                const absTotalGain = Math.abs(stock.totalGainLoss || 0);
+                if (absTotalGain > 0) {
+                    return absTotalGain;
+                }
+                if (stock.marketValueUSD > 0) {
+                    return stock.marketValueUSD * 0.1;
+                }
+                return 1;
+            }
+
             return stock.marketValueUSD > 0 ? stock.marketValueUSD : 1;
         }
 
@@ -747,12 +787,14 @@
 
             tiles.forEach((tile, index) => {
                 const stock = sortedData[index];
-                const colorMetric = metric === 'total' ? stock.totalGainPct : stock.dailyChange;
+                const colorMetric = (metric === 'total' || metric === 'totalAmount') ? stock.totalGainPct : stock.dailyChange;
                 const comparisonMetric = metric === 'total'
                     ? stock.totalGainPct
                     : metric === 'dailyAmount'
                         ? stock.dailyGainAmount
-                        : stock.dailyChange;
+                        : metric === 'totalAmount'
+                            ? stock.totalGainLoss
+                            : stock.dailyChange;
 
                 const div = document.createElement('div');
                 div.className = 'tile';
@@ -760,9 +802,15 @@
                 div.style.top = tile.y + 'px';
                 div.style.width = tile.width + 'px';
                 div.style.height = tile.height + 'px';
-                div.style.backgroundColor = metric === 'total'
+                div.style.backgroundColor = (metric === 'total' || metric === 'totalAmount')
                     ? getColorForTotalGain(colorMetric)
                     : getColor(colorMetric);
+
+                if (isPrivacyFull()) {
+                    div.innerHTML = `<div class="tile-overlay"></div>`;
+                    container.appendChild(div);
+                    return;
+                }
 
                 const isSmall = tile.width < 120 || tile.height < 120;
                 const symbolSize = Math.max(12, Math.min(tile.width / 10, 20));
@@ -777,45 +825,49 @@
           </div>
         ` : '';
 
-                const showMarketValue = tile.height > 110;
-                const showPortfolioPct = tile.height > 130;
+                const allowDetails = !isPrivacyEnabled();
+                const showMarketValue = allowDetails && tile.height > 110;
+                const showPortfolioPct = allowDetails && tile.height > 130;
                 const showPrice = tile.height > 90 || tile.width > 140 || (!showMarketValue && !showPortfolioPct);
-                const showDailyPercent = metric === 'dailyAmount' && (tile.height > 120 || tile.width > 160);
+                const showDailyPercent = allowDetails && metric === 'dailyAmount' && (tile.height > 120 || tile.width > 160);
+                const showTotalPercent = allowDetails && metric === 'totalAmount' && (tile.height > 120 || tile.width > 160);
 
                 const detailRows = [];
 
                 if (showPrice) {
-                    const priceText = privacyMode ? PRIVACY_PLACEHOLDER : formatPrice(stock.googlePrice);
+                    const priceText = formatPrice(stock.googlePrice);
                     detailRows.push(`<div class="info-row current-price" style="font-size: ${infoSize}px">${priceText}</div>`);
                 }
                 if (showDailyPercent) {
-                    const dailyPercentText = privacyMode ? PRIVACY_PLACEHOLDER : formatPercent(stock.dailyChange);
-                    detailRows.push(`<div class="info-row">Daily % ${dailyPercentText}</div>`);
+                    detailRows.push(`<div class="info-row">Daily % ${formatPercent(stock.dailyChange)}</div>`);
+                }
+                if (showTotalPercent) {
+                    detailRows.push(`<div class="info-row">Total % ${formatPercent(stock.totalGainPct)}</div>`);
                 }
                 if (showMarketValue) {
-                    const marketValueText = privacyMode ? PRIVACY_PLACEHOLDER : formatCurrency(stock.marketValueUSD);
-                    detailRows.push(`<div class="info-row market-value">${marketValueText}</div>`);
+                    detailRows.push(`<div class="info-row market-value">${formatCurrency(stock.marketValueUSD)}</div>`);
                 }
                 if (showPortfolioPct) {
-                    const portfolioPctText = privacyMode ? PRIVACY_PLACEHOLDER : `${stock.actualPct.toFixed(1)}%`;
-                    detailRows.push(`<div class="info-row portfolio-pct">${portfolioPctText}</div>`);
+                    detailRows.push(`<div class="info-row portfolio-pct">${stock.actualPct.toFixed(1)}%</div>`);
                 }
 
-                const changeText = privacyMode
-                    ? PRIVACY_PLACEHOLDER
-                    : metric === 'total'
-                        ? formatPercent(stock.totalGainPct)
-                        : metric === 'dailyAmount'
-                            ? formatSignedCurrency(stock.dailyGainAmount)
+                const changeText = metric === 'total'
+                    ? formatPercent(stock.totalGainPct)
+                    : metric === 'dailyAmount'
+                        ? formatSignedCurrency(stock.dailyGainAmount)
+                        : metric === 'totalAmount'
+                            ? formatSignedCurrency(stock.totalGainLoss)
                             : formatPercent(stock.dailyChange);
 
-                const changeClass = comparisonMetric >= 0 ? 'positive' : 'negative';
+                const comparisonValueRaw = Number(comparisonMetric);
+                const comparisonValue = Number.isFinite(comparisonValueRaw) ? comparisonValueRaw : 0;
+                const changeClass = comparisonValue >= 0 ? 'positive' : 'negative';
 
                 div.innerHTML = `
           <div class="tile-overlay"></div>
           ${logoHtml}
           <div class="symbol" style="font-size: ${symbolSize}px">${stock.symbol}</div>
-          <div class="change ${privacyMode ? '' : changeClass}" style="font-size: ${changeSize}px">${changeText}</div>
+          <div class="change ${changeClass}" style="font-size: ${changeSize}px">${changeText}</div>
           ${detailRows.join('')}
         `;
 
@@ -828,7 +880,7 @@
         }
 
         function showTooltip(e, stock, metric) {
-            if (privacyMode) {
+            if (isPrivacyEnabled()) {
                 return;
             }
 
@@ -988,16 +1040,17 @@
             document.getElementById('btnDaily').classList.toggle('active', metric === 'daily');
             document.getElementById('btnTotal').classList.toggle('active', metric === 'total');
             document.getElementById('btnDailyAmount').classList.toggle('active', metric === 'dailyAmount');
+            document.getElementById('btnTotalAmount').classList.toggle('active', metric === 'totalAmount');
             createTreemap(portfolioData, metric);
             createLegend(metric);
         }
 
         function togglePrivacy() {
-            privacyMode = !privacyMode;
+            privacyLevel = (privacyLevel + 1) % 3;
             const button = document.getElementById('privacyBtn');
             if (button) {
-                button.classList.toggle('active', privacyMode);
-                button.textContent = privacyMode ? '👁️ Show Data' : '🙈 Privacy';
+                button.classList.toggle('active', isPrivacyEnabled());
+                button.textContent = PRIVACY_LABELS[privacyLevel];
             }
             hideTooltip();
             updateStats(portfolioData, portfolioTotalValue);
