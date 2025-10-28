@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica', 'Arial', sans-serif;
+            background: #0d1117;
+            color: #c9d1d9;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            padding: 16px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding: 12px 16px;
+            background: #161b22;
+            border-radius: 8px;
+            border: 1px solid #30363d;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .stats {
+            display: flex;
+            gap: 24px;
+            font-size: 13px;
+            color: #8b949e;
+        }
+
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-value {
+            font-size: 15px;
+            font-weight: 600;
+            color: #c9d1d9;
+        }
+
+        .controls {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 6px 12px;
+            background: #21262d;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            color: #c9d1d9;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn:hover {
+            background: #30363d;
+            border-color: #8b949e;
+        }
+
+        .btn.active {
+            background: #30363d;
+            border-color: #58a6ff;
+            color: #58a6ff;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .toggle-group {
+            display: flex;
+            background: #21262d;
+            border-radius: 6px;
+            border: 1px solid #30363d;
+            overflow: hidden;
+        }
+
+        .toggle-btn {
+            padding: 6px 12px;
+            background: transparent;
+            border: none;
+            color: #8b949e;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.2s;
+            border-right: 1px solid #30363d;
+        }
+
+        .toggle-btn:last-child {
+            border-right: none;
+        }
+
+        .toggle-btn.active {
+            background: #238636;
+            color: #ffffff;
+        }
+
+        .toggle-btn:hover:not(.active) {
+            background: #30363d;
+        }
+
+        #heatmap {
+            flex: 1;
+            position: relative;
+            background: #0d1117;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .tile {
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 12px;
+            border: 1px solid rgba(48, 54, 61, 0.5);
+            cursor: pointer;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .tile:hover {
+            border: 2px solid #58a6ff;
+            z-index: 100;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            transform: scale(1.02);
+        }
+
+        .tile:hover .tile-overlay {
+            opacity: 1;
+        }
+
+        .tile-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, rgba(0, 0, 0, 0.1) 0%, rgba(0, 0, 0, 0.3) 100%);
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+
+        .logo-container {
+            width: 56px;
+            height: 56px;
+            border-radius: 12px;
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 10px;
+            padding: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .logo-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            border-radius: 6px;
+        }
+
+        .logo-container.small {
+            width: 36px;
+            height: 36px;
+            padding: 6px;
+            margin-bottom: 6px;
+        }
+
+        .symbol {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 2px;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+            letter-spacing: 0.5px;
+        }
+
+        .current-price {
+            font-weight: 600;
+            opacity: 0.9;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+        }
+
+        .change {
+            font-size: 22px;
+            font-weight: 700;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+        }
+
+        .info-row {
+            font-size: 11px;
+            opacity: 0.9;
+            margin-top: 4px;
+            text-align: center;
+        }
+
+        .market-value {
+            font-weight: 500;
+        }
+
+        .portfolio-pct {
+            opacity: 0.7;
+            margin-top: 2px;
+        }
+
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+        }
+
+        .spinner {
+            width: 48px;
+            height: 48px;
+            border: 4px solid #30363d;
+            border-top-color: #58a6ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 16px;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .error {
+            color: #f85149;
+            padding: 20px;
+            text-align: center;
+            background: #161b22;
+            border-radius: 8px;
+            border: 1px solid #f85149;
+            margin: 20px;
+        }
+
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            padding: 12px;
+            background: #161b22;
+            border-radius: 8px;
+            margin-top: 12px;
+            border: 1px solid #30363d;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+        }
+
+        .legend-color {
+            width: 24px;
+            height: 16px;
+            border-radius: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .tooltip {
+            position: fixed;
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            padding: 12px;
+            font-size: 12px;
+            pointer-events: none;
+            z-index: 1000;
+            opacity: 0;
+            transition: opacity 0.2s;
+            max-width: 350px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .tooltip.show {
+            opacity: 1;
+        }
+
+        .tooltip-header {
+            font-weight: 600;
+            margin-bottom: 8px;
+            font-size: 14px;
+            border-bottom: 1px solid #30363d;
+            padding-bottom: 6px;
+        }
+
+        .tooltip-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 0;
+            gap: 16px;
+        }
+
+        .tooltip-label {
+            color: #8b949e;
+        }
+
+        .tooltip-value {
+            color: #c9d1d9;
+            font-weight: 600;
+            text-align: right;
+        }
+
+        .positive {
+            color: #22c55e !important;
+        }
+
+        .negative {
+            color: #ef4444 !important;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="header-left">
+                <div class="title">
+                    📊 Portfolio Heatmap
+                </div>
+                <div class="stats">
+                    <div class="stat-item">
+                        <div class="stat-label">Total Value</div>
+                        <div class="stat-value" id="totalValue">-</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">Holdings</div>
+                        <div class="stat-value" id="holdingsCount">-</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">Updated</div>
+                        <div class="stat-value" id="lastUpdate">-</div>
+                    </div>
+                </div>
+            </div>
+            <div class="controls">
+                <div class="toggle-group">
+                    <button class="toggle-btn active" id="btnDaily" onclick="toggleMetric('daily')">Daily %</button>
+                    <button class="toggle-btn" id="btnTotal" onclick="toggleMetric('total')">Total Gain %</button>
+                    <button class="toggle-btn" id="btnDailyAmount" onclick="toggleMetric('dailyAmount')">Daily $</button>
+                </div>
+                <button class="btn" id="privacyBtn" onclick="togglePrivacy()">🙈 Privacy</button>
+                <button class="btn" onclick="refreshHeatmap()">🔄 Refresh</button>
+            </div>
+        </div>
+
+        <div id="heatmap">
+            <div class="loading">
+                <div class="spinner"></div>
+                <div>Loading portfolio data...</div>
+            </div>
+        </div>
+
+        <div class="legend" id="legend"></div>
+    </div>
+
+    <div class="tooltip" id="tooltip"></div>
+
+    <script>
+        // Global state
+        const PRIVACY_PLACEHOLDER = '••••';
+        let portfolioData = [];
+        let currentMetric = 'daily';
+        let privacyMode = false;
+        let portfolioTotalValue = 0;
+
+        // Logo URLs mapping
+        const logoUrls = {
+            'AAPL': 'https://logo.clearbit.com/apple.com',
+            'NVDA': 'https://logo.clearbit.com/nvidia.com',
+            'TSLA': 'https://logo.clearbit.com/tesla.com',
+            'GOOGL': 'https://logo.clearbit.com/google.com',
+            'GOOG': 'https://logo.clearbit.com/google.com',
+            'MSFT': 'https://logo.clearbit.com/microsoft.com',
+            'AMZN': 'https://logo.clearbit.com/amazon.com',
+            'META': 'https://logo.clearbit.com/meta.com',
+            'ASML': 'https://logo.clearbit.com/asml.com',
+            'TSM': 'https://logo.clearbit.com/tsmc.com',
+            'MU': 'https://logo.clearbit.com/micron.com',
+            'AMD': 'https://logo.clearbit.com/amd.com',
+            'INTC': 'https://logo.clearbit.com/intel.com',
+            'QCOM': 'https://logo.clearbit.com/qualcomm.com',
+            'AVGO': 'https://logo.clearbit.com/broadcom.com',
+            'QQQM': 'https://logo.clearbit.com/invesco.com',
+            'SMH': 'https://logo.clearbit.com/vaneck.com',
+            'VTI': 'https://logo.clearbit.com/vanguard.com',
+            'VOO': 'https://logo.clearbit.com/vanguard.com',
+            'SPY': 'https://logo.clearbit.com/ssga.com'
+        };
+
+        // Fixed smooth gradient color function with proper gray middle
+        function getColor(changePercent) {
+            const minPercent = -5;
+            const maxPercent = 5;
+
+            let normalizedValue = Math.max(minPercent, Math.min(maxPercent, changePercent));
+            let ratio = (normalizedValue - minPercent) / (maxPercent - minPercent);
+
+            let r, g, b;
+
+            if (ratio < 0.45) {
+                // Red zone: -5% to -0.5%
+                let redRatio = ratio / 0.45;
+                r = Math.round(180 + (100 - 180) * redRatio);
+                g = Math.round(30 + (80 - 30) * redRatio);
+                b = Math.round(30 + (80 - 30) * redRatio);
+            } else if (ratio <= 0.55) {
+                // Gray zone: -0.5% to +0.5%
+                r = 100;
+                g = 105;
+                b = 115;
+            } else {
+                // Green zone: +0.5% to +5%
+                let greenRatio = (ratio - 0.55) / 0.45;
+                r = Math.round(100 - (95) * greenRatio);
+                g = Math.round(105 + (145) * greenRatio);
+                b = Math.round(115 - (10) * greenRatio);
+            }
+
+            return `rgb(${r}, ${g}, ${b})`;
+        }
+
+        function getColorForTotalGain(changePercent) {
+            const minPercent = -300;
+            const maxPercent = 300;
+
+            let normalizedValue = Math.max(minPercent, Math.min(maxPercent, changePercent));
+            let ratio = (normalizedValue - minPercent) / (maxPercent - minPercent);
+
+            let r, g, b;
+
+            if (ratio < 0.49) {
+                // Red zone: -300% to -3%
+                let redRatio = ratio / 0.49;
+                r = Math.round(180 + (100 - 180) * redRatio);
+                g = Math.round(30 + (80 - 30) * redRatio);
+                b = Math.round(30 + (80 - 30) * redRatio);
+            } else if (ratio <= 0.51) {
+                // Gray zone: -3% to +3%
+                r = 100;
+                g = 105;
+                b = 115;
+            } else {
+                // Green zone: +3% to +300%
+                let greenRatio = (ratio - 0.51) / 0.49;
+                r = Math.round(100 - 95 * greenRatio);
+                g = Math.round(105 + 145 * greenRatio);
+                b = Math.round(115 - 10 * greenRatio);
+            }
+
+            return `rgb(${r}, ${g}, ${b})`;
+        }
+
+        function formatCurrency(value) {
+            const num = Number(value);
+            if (!Number.isFinite(num)) {
+                return '-';
+            }
+
+            const abs = Math.abs(num);
+            const sign = num < 0 ? '-' : '';
+
+            if (abs >= 1000000) {
+                return sign + '$' + (abs / 1000000).toFixed(2) + 'M';
+            } else if (abs >= 1000) {
+                return sign + '$' + (abs / 1000).toFixed(1) + 'K';
+            }
+            return sign + '$' + abs.toLocaleString('en-US', { maximumFractionDigits: 0 });
+        }
+
+        function formatSignedCurrency(value) {
+            const num = Number(value);
+            const base = formatCurrency(num);
+
+            if (!Number.isFinite(num)) {
+                return base;
+            }
+
+            if (num > 0 && base.startsWith('$')) {
+                return '+' + base;
+            }
+
+            return base;
+        }
+
+        function formatPrice(value) {
+            const num = Number(value);
+            if (!Number.isFinite(num)) {
+                return '-';
+            }
+
+            const abs = Math.abs(num);
+            const sign = num < 0 ? '-' : '';
+
+            if (abs >= 1000) {
+                return sign + '$' + abs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+            return sign + '$' + abs.toFixed(2);
+        }
+
+        function formatPercent(value) {
+            const num = Number(value);
+            if (!Number.isFinite(num)) {
+                return '-';
+            }
+
+            return (num >= 0 ? '+' : '') + num.toFixed(2) + '%';
+        }
+
+        function formatVolume(value) {
+            if (!value || value === 0) return 'N/A';
+            const num = Number(value);
+            if (!Number.isFinite(num)) return 'N/A';
+
+            if (num >= 1000000000) {
+                return (num / 1000000000).toFixed(2) + 'B';
+            } else if (num >= 1000000) {
+                return (num / 1000000).toFixed(2) + 'M';
+            } else if (num >= 1000) {
+                return (num / 1000).toFixed(2) + 'K';
+            }
+            return num.toLocaleString();
+        }
+
+        function formatNumber(value, decimals = 2) {
+            if (!value || value === 0) return 'N/A';
+            const num = Number(value);
+            if (!Number.isFinite(num)) return 'N/A';
+            return num.toFixed(decimals);
+        }
+
+        function updateStats(data, totalValue) {
+            portfolioTotalValue = totalValue;
+            document.getElementById('totalValue').textContent = privacyMode ? PRIVACY_PLACEHOLDER : formatCurrency(totalValue);
+            document.getElementById('holdingsCount').textContent = data.length;
+            document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString();
+        }
+
+        function createLegend(metric) {
+            const legend = document.getElementById('legend');
+
+            if (metric === 'daily') {
+                legend.innerHTML = `
+          <div style="display: flex; align-items: center; gap: 12px; width: 100%; max-width: 700px; margin: 0 auto;">
+            <span style="font-size: 12px; min-width: 50px;">-5%</span>
+            <div style="flex: 1; height: 24px; background: linear-gradient(to right,
+              rgb(180, 30, 30),
+              rgb(220, 60, 40),
+              rgb(100, 105, 115),
+              rgb(70, 180, 110),
+              rgb(5, 150, 105)
+            ); border-radius: 4px; border: 1px solid rgba(255,255,255,0.1);"></div>
+            <span style="font-size: 12px; min-width: 50px; text-align: right;">+5%</span>
+          </div>
+          <div style="text-align: center; margin-top: 8px; font-size: 11px; opacity: 0.7;">
+            Daily Change
+          </div>
+        `;
+            } else if (metric === 'dailyAmount') {
+                legend.innerHTML = `
+          <div style="display: flex; align-items: center; gap: 12px; width: 100%; max-width: 700px; margin: 0 auto;">
+            <span style="font-size: 12px; min-width: 60px;">-$5K</span>
+            <div style="flex: 1; height: 24px; background: linear-gradient(to right,
+              rgb(180, 30, 30),
+              rgb(220, 60, 40),
+              rgb(100, 105, 115),
+              rgb(70, 180, 110),
+              rgb(5, 150, 105)
+            ); border-radius: 4px; border: 1px solid rgba(255,255,255,0.1);"></div>
+            <span style="font-size: 12px; min-width: 60px; text-align: right;">+$5K</span>
+          </div>
+          <div style="text-align: center; margin-top: 8px; font-size: 11px; opacity: 0.7;">
+            Daily Gain Amount (tile size = |USD gain|)
+          </div>
+        `;
+            } else {
+                legend.innerHTML = `
+          <div style="display: flex; align-items: center; gap: 12px; width: 100%; max-width: 700px; margin: 0 auto;">
+            <span style="font-size: 12px; min-width: 60px;">-300%</span>
+            <div style="flex: 1; height: 24px; background: linear-gradient(to right,
+              rgb(180, 30, 30),
+              rgb(140, 55, 55),
+              rgb(100, 105, 115),
+              rgb(40, 180, 110),
+              rgb(5, 250, 105)
+            ); border-radius: 4px; border: 1px solid rgba(255,255,255,0.1);"></div>
+            <span style="font-size: 12px; min-width: 60px; text-align: right;">+300%</span>
+          </div>
+          <div style="text-align: center; margin-top: 8px; font-size: 11px; opacity: 0.7;">
+            Total Gain/Loss
+          </div>
+        `;
+            }
+        }
+
+        function squarify(items, x, y, width, height) {
+            if (items.length === 0) return [];
+            if (items.length === 1) {
+                return [{ x, y, width, height }];
+            }
+
+            const total = items.reduce((sum, item) => sum + item.value, 0);
+            const tiles = [];
+
+            let rows = [];
+            let currentRow = [];
+            let remainingItems = [...items];
+            let currentX = x;
+            let currentY = y;
+            let remainingHeight = height;
+
+            while (remainingItems.length > 0) {
+                const item = remainingItems.shift();
+                currentRow.push(item);
+
+                const rowValue = currentRow.reduce((sum, i) => sum + i.value, 0);
+                const rowRatio = rowValue / total;
+                const rowHeight = height * rowRatio;
+
+                if (remainingItems.length === 0 || rowHeight > width / 4) {
+                    rows.push({
+                        items: currentRow,
+                        height: Math.min(rowHeight, remainingHeight)
+                    });
+                    remainingHeight -= rowHeight;
+                    currentRow = [];
+                }
+            }
+
+            rows.forEach(row => {
+                const rowTotal = row.items.reduce((sum, i) => sum + i.value, 0);
+                let currentRowX = x;
+
+                row.items.forEach(item => {
+                    const itemWidth = (item.value / rowTotal) * width;
+                    tiles.push({
+                        x: currentRowX,
+                        y: currentY,
+                        width: itemWidth - 1,
+                        height: row.height - 1
+                    });
+                    currentRowX += itemWidth;
+                });
+
+                currentY += row.height;
+            });
+
+            return tiles;
+        }
+
+        function getTileSizeValue(stock, metric) {
+            if (metric === 'dailyAmount') {
+                const absGain = Math.abs(stock.dailyGainAmount || 0);
+                if (absGain > 0) {
+                    return absGain;
+                }
+                if (stock.marketValueUSD > 0) {
+                    return stock.marketValueUSD * 0.01;
+                }
+                return 1;
+            }
+
+            return stock.marketValueUSD > 0 ? stock.marketValueUSD : 1;
+        }
+
+        function createTreemap(data, metric = 'daily') {
+            const container = document.getElementById('heatmap');
+            container.innerHTML = '';
+
+            const width = container.offsetWidth;
+            const height = container.offsetHeight;
+
+            const sortedData = [...data].sort((a, b) => getTileSizeValue(b, metric) - getTileSizeValue(a, metric));
+
+            let treemapData = sortedData.map(item => ({
+                ...item,
+                value: getTileSizeValue(item, metric)
+            }));
+
+            let totalSizingValue = treemapData.reduce((sum, item) => sum + item.value, 0);
+            if (totalSizingValue <= 0) {
+                treemapData = sortedData.map(item => ({
+                    ...item,
+                    value: item.marketValueUSD > 0 ? item.marketValueUSD : 1
+                }));
+            }
+
+            const tiles = squarify(treemapData, 0, 0, width, height);
+
+            tiles.forEach((tile, index) => {
+                const stock = sortedData[index];
+                const colorMetric = metric === 'total' ? stock.totalGainPct : stock.dailyChange;
+                const comparisonMetric = metric === 'total'
+                    ? stock.totalGainPct
+                    : metric === 'dailyAmount'
+                        ? stock.dailyGainAmount
+                        : stock.dailyChange;
+
+                const div = document.createElement('div');
+                div.className = 'tile';
+                div.style.left = tile.x + 'px';
+                div.style.top = tile.y + 'px';
+                div.style.width = tile.width + 'px';
+                div.style.height = tile.height + 'px';
+                div.style.backgroundColor = metric === 'total'
+                    ? getColorForTotalGain(colorMetric)
+                    : getColor(colorMetric);
+
+                const isSmall = tile.width < 120 || tile.height < 120;
+                const symbolSize = Math.max(12, Math.min(tile.width / 10, 20));
+                const infoSize = Math.max(10, Math.min(tile.width / 12, 14));
+                const changeSize = Math.max(14, Math.min(tile.width / 8, 26));
+
+                const logoUrl = logoUrls[stock.symbol];
+                const logoHtml = logoUrl ? `
+          <div class="logo-container ${isSmall ? 'small' : ''}">
+            <img src="${logoUrl}" alt="${stock.symbol}"
+                 onerror="this.parentElement.style.display='none'">
+          </div>
+        ` : '';
+
+                const showMarketValue = tile.height > 110;
+                const showPortfolioPct = tile.height > 130;
+                const showPrice = tile.height > 90 || tile.width > 140 || (!showMarketValue && !showPortfolioPct);
+                const showDailyPercent = metric === 'dailyAmount' && (tile.height > 120 || tile.width > 160);
+
+                const detailRows = [];
+
+                if (showPrice) {
+                    const priceText = privacyMode ? PRIVACY_PLACEHOLDER : formatPrice(stock.googlePrice);
+                    detailRows.push(`<div class="info-row current-price" style="font-size: ${infoSize}px">${priceText}</div>`);
+                }
+                if (showDailyPercent) {
+                    const dailyPercentText = privacyMode ? PRIVACY_PLACEHOLDER : formatPercent(stock.dailyChange);
+                    detailRows.push(`<div class="info-row">Daily % ${dailyPercentText}</div>`);
+                }
+                if (showMarketValue) {
+                    const marketValueText = privacyMode ? PRIVACY_PLACEHOLDER : formatCurrency(stock.marketValueUSD);
+                    detailRows.push(`<div class="info-row market-value">${marketValueText}</div>`);
+                }
+                if (showPortfolioPct) {
+                    const portfolioPctText = privacyMode ? PRIVACY_PLACEHOLDER : `${stock.actualPct.toFixed(1)}%`;
+                    detailRows.push(`<div class="info-row portfolio-pct">${portfolioPctText}</div>`);
+                }
+
+                const changeText = privacyMode
+                    ? PRIVACY_PLACEHOLDER
+                    : metric === 'total'
+                        ? formatPercent(stock.totalGainPct)
+                        : metric === 'dailyAmount'
+                            ? formatSignedCurrency(stock.dailyGainAmount)
+                            : formatPercent(stock.dailyChange);
+
+                const changeClass = comparisonMetric >= 0 ? 'positive' : 'negative';
+
+                div.innerHTML = `
+          <div class="tile-overlay"></div>
+          ${logoHtml}
+          <div class="symbol" style="font-size: ${symbolSize}px">${stock.symbol}</div>
+          <div class="change ${privacyMode ? '' : changeClass}" style="font-size: ${changeSize}px">${changeText}</div>
+          ${detailRows.join('')}
+        `;
+
+                div.addEventListener('mouseenter', (e) => showTooltip(e, stock, metric));
+                div.addEventListener('mouseleave', hideTooltip);
+                div.addEventListener('mousemove', moveTooltip);
+
+                container.appendChild(div);
+            });
+        }
+
+        function showTooltip(e, stock, metric) {
+            if (privacyMode) {
+                return;
+            }
+
+            const tooltip = document.getElementById('tooltip');
+
+            // Build sections for better organization
+            const basicInfo = `
+        <div class="tooltip-header">${stock.symbol} - ${stock.stockName || stock.fullSymbol}</div>
+        <div style="border-bottom: 1px solid #30363d; padding-bottom: 8px; margin-bottom: 8px;">
+          <div class="tooltip-row">
+            <span class="tooltip-label">Current Price:</span>
+            <span class="tooltip-value">${formatPrice(stock.googlePrice)}</span>
+          </div>
+          <div class="tooltip-row">
+            <span class="tooltip-label">Daily Change:</span>
+            <span class="tooltip-value ${stock.dailyChange >= 0 ? 'positive' : 'negative'}">${formatPercent(stock.dailyChange)}</span>
+          </div>
+          <div class="tooltip-row">
+            <span class="tooltip-label">Daily Gain:</span>
+            <span class="tooltip-value ${stock.dailyGainAmount >= 0 ? 'positive' : 'negative'}">${formatSignedCurrency(stock.dailyGainAmount)} USD</span>
+          </div>
+          <div class="tooltip-row">
+            <span class="tooltip-label">Unrealized Gain:</span>
+            <span class="tooltip-value ${stock.unrealizedGainPct >= 0 ? 'positive' : 'negative'}">${formatPercent(stock.unrealizedGainPct)}</span>
+          </div>
+          <div class="tooltip-row">
+            <span class="tooltip-label">Total Gain:</span>
+            <span class="tooltip-value ${stock.totalGainPct >= 0 ? 'positive' : 'negative'}">${formatPercent(stock.totalGainPct)}</span>
+          </div>
+        </div>
+      `;
+
+            const portfolioInfo = `
+        <div style="border-bottom: 1px solid #30363d; padding-bottom: 8px; margin-bottom: 8px;">
+          <div style="font-weight: 600; margin-bottom: 6px; font-size: 11px; color: #8b949e;">PORTFOLIO POSITION</div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px;">
+            <div style="display: flex; justify-content: space-between; padding: 2px 0;">
+              <span style="color: #8b949e; font-size: 11px;">Market Value:</span>
+              <span style="color: #c9d1d9; font-weight: 600; font-size: 11px;">${formatCurrency(stock.marketValueUSD)} USD</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; padding: 2px 0;">
+              <span style="color: #8b949e; font-size: 11px;">Shares:</span>
+              <span style="color: #c9d1d9; font-weight: 600; font-size: 11px;">${stock.shares.toFixed(2)}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; padding: 2px 0;">
+              <span style="color: #8b949e; font-size: 11px;">Avg Cost:</span>
+              <span style="color: #c9d1d9; font-weight: 600; font-size: 11px;">${formatPrice(stock.costPerShare)}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; padding: 2px 0;">
+              <span style="color: #8b949e; font-size: 11px;">Total Cost:</span>
+              <span style="color: #c9d1d9; font-weight: 600; font-size: 11px;">${formatCurrency(stock.cost)} USD</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; padding: 2px 0;">
+              <span style="color: #8b949e; font-size: 11px;">Portfolio %:</span>
+              <span style="color: #c9d1d9; font-weight: 600; font-size: 11px;">${stock.actualPct.toFixed(2)}%</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; padding: 2px 0;">
+              <span style="color: #8b949e; font-size: 11px;">Unrealized Gain:</span>
+              <span class="${stock.unrealizedGainUSD >= 0 ? 'positive' : 'negative'}" style="font-weight: 600; font-size: 11px;">${formatSignedCurrency(stock.unrealizedGainUSD)} USD</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; padding: 2px 0; grid-column: span 2;">
+              <span style="color: #8b949e; font-size: 11px;">Total Gain/Loss:</span>
+              <span class="${stock.totalGainLoss >= 0 ? 'positive' : 'negative'}" style="font-weight: 600; font-size: 11px;">${formatSignedCurrency(stock.totalGainLoss)} USD</span>
+            </div>
+          </div>
+        </div>
+      `;
+
+            const marketMetrics = `
+        <div style="padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid #30363d;">
+          <div style="font-weight: 600; margin-bottom: 6px; font-size: 11px; color: #8b949e;">MARKET METRICS</div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px;">
+            <div style="display: flex; justify-content: space-between; padding: 2px 0;">
+              <span style="color: #8b949e; font-size: 11px;">Market Cap:</span>
+              <span style="color: #c9d1d9; font-weight: 600; font-size: 11px;">${stock.marketCap ? formatCurrency(stock.marketCap * 1000000) : 'N/A'}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; padding: 2px 0;">
+              <span style="color: #8b949e; font-size: 11px;">Volume:</span>
+              <span style="color: #c9d1d9; font-weight: 600; font-size: 11px;">${formatVolume(stock.volume)}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; padding: 2px 0;">
+              <span style="color: #8b949e; font-size: 11px;">P/E Ratio:</span>
+              <span style="color: #c9d1d9; font-weight: 600; font-size: 11px;">${formatNumber(stock.pe)}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; padding: 2px 0;">
+              <span style="color: #8b949e; font-size: 11px;">EPS:</span>
+              <span style="color: #c9d1d9; font-weight: 600; font-size: 11px;">${formatNumber(stock.eps)}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; padding: 2px 0;">
+              <span style="color: #8b949e; font-size: 11px;">Div Yield:</span>
+              <span style="color: #c9d1d9; font-weight: 600; font-size: 11px;">${stock.dividendYield ? formatPercent(stock.dividendYield) : 'N/A'}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; padding: 2px 0;">
+              <span style="color: #8b949e; font-size: 11px;">Beta:</span>
+              <span style="color: #c9d1d9; font-weight: 600; font-size: 11px;">${formatNumber(stock.beta)}</span>
+            </div>
+          </div>
+        </div>
+      `;
+
+            const rangeMetrics = `
+        <div>
+          <div style="font-weight: 600; margin-bottom: 6px; font-size: 11px; color: #8b949e;">52-WEEK RANGE & YTD</div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px;">
+            <div style="display: flex; justify-content: space-between; padding: 2px 0;">
+              <span style="color: #8b949e; font-size: 11px;">High:</span>
+              <span style="color: #c9d1d9; font-weight: 600; font-size: 11px;">${stock.week52High ? formatPrice(stock.week52High) : 'N/A'}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; padding: 2px 0;">
+              <span style="color: #8b949e; font-size: 11px;">Low:</span>
+              <span style="color: #c9d1d9; font-weight: 600; font-size: 11px;">${stock.week52Low ? formatPrice(stock.week52Low) : 'N/A'}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; padding: 2px 0;">
+              <span style="color: #8b949e; font-size: 11px;">From High:</span>
+              <span class="${stock.pctFromHigh >= 0 ? 'positive' : 'negative'}" style="font-weight: 600; font-size: 11px;">${stock.pctFromHigh ? formatPercent(stock.pctFromHigh) : 'N/A'}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; padding: 2px 0;">
+              <span style="color: #8b949e; font-size: 11px;">From Low:</span>
+              <span class="${stock.pctFromLow >= 0 ? 'positive' : 'negative'}" style="font-weight: 600; font-size: 11px;">${stock.pctFromLow ? formatPercent(stock.pctFromLow) : 'N/A'}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; padding: 2px 0; grid-column: span 2;">
+              <span style="color: #8b949e; font-size: 11px;">YTD:</span>
+              <span class="${stock.ytd >= 0 ? 'positive' : 'negative'}" style="font-weight: 600; font-size: 11px;">${stock.ytd ? formatPercent(stock.ytd) : 'N/A'}</span>
+            </div>
+          </div>
+        </div>
+      `;
+
+            tooltip.innerHTML = basicInfo + portfolioInfo + marketMetrics + rangeMetrics;
+            tooltip.classList.add('show');
+            moveTooltip(e);
+        }
+
+        function moveTooltip(e) {
+            const tooltip = document.getElementById('tooltip');
+            const offset = 15;
+            let x = e.clientX + offset;
+            let y = e.clientY + offset;
+
+            if (x + tooltip.offsetWidth > window.innerWidth) {
+                x = e.clientX - tooltip.offsetWidth - offset;
+            }
+            if (y + tooltip.offsetHeight > window.innerHeight) {
+                y = e.clientY - tooltip.offsetHeight - offset;
+            }
+
+            tooltip.style.left = x + 'px';
+            tooltip.style.top = y + 'px';
+        }
+
+        function hideTooltip() {
+            document.getElementById('tooltip').classList.remove('show');
+        }
+
+        function toggleMetric(metric) {
+            currentMetric = metric;
+            document.getElementById('btnDaily').classList.toggle('active', metric === 'daily');
+            document.getElementById('btnTotal').classList.toggle('active', metric === 'total');
+            document.getElementById('btnDailyAmount').classList.toggle('active', metric === 'dailyAmount');
+            createTreemap(portfolioData, metric);
+            createLegend(metric);
+        }
+
+        function togglePrivacy() {
+            privacyMode = !privacyMode;
+            const button = document.getElementById('privacyBtn');
+            if (button) {
+                button.classList.toggle('active', privacyMode);
+                button.textContent = privacyMode ? '👁️ Show Data' : '🙈 Privacy';
+            }
+            hideTooltip();
+            updateStats(portfolioData, portfolioTotalValue);
+            createTreemap(portfolioData, currentMetric);
+        }
+
+        function refreshHeatmap() {
+            document.getElementById('heatmap').innerHTML = `
+        <div class="loading">
+          <div class="spinner"></div>
+          <div>Refreshing data...</div>
+        </div>
+      `;
+
+            google.script.run
+                .withSuccessHandler(handleData)
+                .withFailureHandler(handleError)
+                .getPortfolioData();
+        }
+
+        function handleData(response) {
+            if (!response.success) {
+                handleError(response.error);
+                return;
+            }
+
+            portfolioData = response.data;
+            updateStats(response.data, response.totalValue);
+            createTreemap(response.data, currentMetric);
+            createLegend(currentMetric);
+        }
+
+        function handleError(error) {
+            document.getElementById('heatmap').innerHTML = `
+        <div class="error">
+          <div style="font-size: 18px; margin-bottom: 8px;">⚠️ Error Loading Data</div>
+          <div>${error}</div>
+          <button class="btn" style="margin-top: 16px;" onclick="refreshHeatmap()">Try Again</button>
+        </div>
+      `;
+        }
+
+        // Initialize
+        google.script.run
+            .withSuccessHandler(handleData)
+            .withFailureHandler(handleError)
+            .getPortfolioData();
+    </script>
+</body>
+
+</html>
