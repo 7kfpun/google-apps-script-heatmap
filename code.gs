@@ -57,7 +57,11 @@ function getPortfolioData() {
         try {
           if (percentValue !== null && percentValue !== '') {
             if (typeof percentValue === 'number') {
-              dailyChange = percentValue * 100;
+              // Values returned by GOOGLEFINANCE are decimals (e.g. 0.0123 = 1.23%).
+              // If the sheet stores an already-converted percent (e.g. 1.23), keep it as-is.
+              dailyChange = Math.abs(percentValue) < 1
+                ? percentValue * 100
+                : percentValue;
             } else {
               var numericPart = percentValue.toString().replace('%', '').trim();
               dailyChange = parseFloat(numericPart);

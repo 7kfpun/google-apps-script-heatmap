@@ -1,0 +1,16 @@
+# macOS
+.DS_Store
+
+# Google Apps Script / clasp
+.clasp.json
+appsscript.json
+
+# Logs and temporary files
+*.log
+*.tmp
+
+# Node modules (in case tooling is added later)
+node_modules/
+package-lock.json
+yarn.lock
+
