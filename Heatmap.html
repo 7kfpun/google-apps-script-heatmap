@@ -395,8 +395,10 @@
                 <div class="toggle-group">
                     <button class="toggle-btn active" id="btnDaily" onclick="toggleMetric('daily')">Daily %</button>
                     <button class="toggle-btn" id="btnTotal" onclick="toggleMetric('total')">Total Gain %</button>
-                    <button class="toggle-btn" id="btnDailyAmount" onclick="toggleMetric('dailyAmount')">Daily $</button>
-                    <button class="toggle-btn" id="btnTotalAmount" onclick="toggleMetric('totalAmount')">Total $</button>
+                    <button class="toggle-btn" id="btnDailyAmount" onclick="toggleMetric('dailyAmount')">Daily
+                        $</button>
+                    <button class="toggle-btn" id="btnTotalAmount" onclick="toggleMetric('totalAmount')">Total
+                        $</button>
                 </div>
                 <button class="btn" id="privacyBtn" onclick="togglePrivacy()">🙈 Privacy</button>
                 <button class="btn" onclick="refreshHeatmap()">🔄 Refresh</button>
@@ -418,7 +420,8 @@
     <script>
         // Global state
         const PRIVACY_PLACEHOLDER = '••••';
-        const PRIVACY_LABELS = ['🙈 Privacy', '🙈 Partial', '🚫 Hidden'];
+        const PRIVACY_LABELS = ['🙈 Privacy', '🙈 Partial ••••', '🚫 Full ••••'];
+        const PRIVACY_EXCEPTIONS = new Set(['VTI', 'QQQM']);
 
         function isPrivacyFull() {
             return privacyLevel === 2;
@@ -453,7 +456,17 @@
             'SMH': 'https://logo.clearbit.com/vaneck.com',
             'VTI': 'https://logo.clearbit.com/vanguard.com',
             'VOO': 'https://logo.clearbit.com/vanguard.com',
-            'SPY': 'https://logo.clearbit.com/ssga.com'
+            'SPY': 'https://logo.clearbit.com/ssga.com',
+            '1629.T': 'https://logo.clearbit.com/nomura-am.co.jp',
+            '2644.T': 'https://logo.clearbit.com/globalxetfs.co.jp',
+            '285A.T': 'https://logo.clearbit.com/ishares.com',
+            '6324.T': 'https://logo.clearbit.com/harmonicdrive.net',
+            '7011.T': 'https://logo.clearbit.com/mhi.com',
+            '7013.T': 'https://logo.clearbit.com/ihi.co.jp',
+            '2330': 'https://logo.clearbit.com/tsmc.com',
+            '2330.TW': 'https://logo.clearbit.com/tsmc.com',
+            '8069': 'https://logo.clearbit.com/eink.com',
+            '8069.TW': 'https://logo.clearbit.com/eink.com'
         };
 
         // Fixed smooth gradient color function with proper gray middle
@@ -573,6 +586,14 @@
             }
 
             return (num >= 0 ? '+' : '') + num.toFixed(2) + '%';
+        }
+
+        function formatPercentNoSign(value) {
+            const num = Number(value);
+            if (!Number.isFinite(num)) {
+                return '-';
+            }
+            return num.toFixed(2) + '%';
         }
 
         function formatVolume(value) {
@@ -768,6 +789,16 @@
             const width = container.offsetWidth;
             const height = container.offsetHeight;
 
+            if (!data || data.length === 0) {
+                container.innerHTML = `
+          <div class="loading">
+            <div class="spinner"></div>
+            <div style="margin-top: 12px;">No holdings available.</div>
+          </div>
+        `;
+                return;
+            }
+
             const sortedData = [...data].sort((a, b) => getTileSizeValue(b, metric) - getTileSizeValue(a, metric));
 
             let treemapData = sortedData.map(item => ({
@@ -796,6 +827,16 @@
                             ? stock.totalGainLoss
                             : stock.dailyChange;
 
+                const isSpecial = PRIVACY_EXCEPTIONS.has(stock.symbol);
+                const isPartialPrivacy = privacyLevel === 1;
+                const isFullPrivacy = privacyLevel === 2;
+                const maskSecondaryValues = isPartialPrivacy || isFullPrivacy;
+                const showPriceValue = !isFullPrivacy || isSpecial;
+                const showLogo = !(isFullPrivacy && !isSpecial);
+                const displaySymbol = isFullPrivacy
+                    ? (isSpecial ? stock.symbol : '')
+                    : stock.symbol;
+
                 const div = document.createElement('div');
                 div.className = 'tile';
                 div.style.left = tile.x + 'px';
@@ -806,67 +847,95 @@
                     ? getColorForTotalGain(colorMetric)
                     : getColor(colorMetric);
 
-                if (isPrivacyFull()) {
-                    div.innerHTML = `<div class="tile-overlay"></div>`;
-                    container.appendChild(div);
-                    return;
-                }
-
                 const isSmall = tile.width < 120 || tile.height < 120;
                 const symbolSize = Math.max(12, Math.min(tile.width / 10, 20));
                 const infoSize = Math.max(10, Math.min(tile.width / 12, 14));
                 const changeSize = Math.max(14, Math.min(tile.width / 8, 26));
 
                 const logoUrl = logoUrls[stock.symbol];
-                const logoHtml = logoUrl ? `
+                const logoHtml = showLogo && logoUrl ? `
           <div class="logo-container ${isSmall ? 'small' : ''}">
             <img src="${logoUrl}" alt="${stock.symbol}"
                  onerror="this.parentElement.style.display='none'">
           </div>
         ` : '';
 
-                const allowDetails = !isPrivacyEnabled();
-                const showMarketValue = allowDetails && tile.height > 110;
-                const showPortfolioPct = allowDetails && tile.height > 130;
+                const showMarketValue = tile.height > 110;
+                const showPortfolioPct = tile.height > 130;
                 const showPrice = tile.height > 90 || tile.width > 140 || (!showMarketValue && !showPortfolioPct);
-                const showDailyPercent = allowDetails && metric === 'dailyAmount' && (tile.height > 120 || tile.width > 160);
-                const showTotalPercent = allowDetails && metric === 'totalAmount' && (tile.height > 120 || tile.width > 160);
+                const showDailyPercent = metric === 'dailyAmount' && (tile.height > 120 || tile.width > 160);
+                const showTotalPercent = metric === 'totalAmount' && (tile.height > 120 || tile.width > 160);
 
                 const detailRows = [];
 
-                if (showPrice) {
+                if (showPrice && showPriceValue) {
                     const priceText = formatPrice(stock.googlePrice);
                     detailRows.push(`<div class="info-row current-price" style="font-size: ${infoSize}px">${priceText}</div>`);
                 }
                 if (showDailyPercent) {
-                    detailRows.push(`<div class="info-row">Daily % ${formatPercent(stock.dailyChange)}</div>`);
+                    const dailyPercentText = maskSecondaryValues ? PRIVACY_PLACEHOLDER : formatPercent(stock.dailyChange);
+                    detailRows.push(`<div class="info-row">Daily % ${dailyPercentText}</div>`);
                 }
                 if (showTotalPercent) {
-                    detailRows.push(`<div class="info-row">Total % ${formatPercent(stock.totalGainPct)}</div>`);
+                    const totalPercentText = maskSecondaryValues ? PRIVACY_PLACEHOLDER : formatPercent(stock.totalGainPct);
+                    detailRows.push(`<div class="info-row">Total % ${totalPercentText}</div>`);
                 }
                 if (showMarketValue) {
-                    detailRows.push(`<div class="info-row market-value">${formatCurrency(stock.marketValueUSD)}</div>`);
+                    const marketValueText = maskSecondaryValues ? PRIVACY_PLACEHOLDER : formatCurrency(stock.marketValueUSD);
+                    detailRows.push(`<div class="info-row market-value">${marketValueText}</div>`);
                 }
                 if (showPortfolioPct) {
-                    detailRows.push(`<div class="info-row portfolio-pct">${stock.actualPct.toFixed(1)}%</div>`);
+                    let portfolioPctText;
+                    if (isFullPrivacy) {
+                        portfolioPctText = formatPercentNoSign(stock.actualPct);
+                    } else if (maskSecondaryValues) {
+                        portfolioPctText = PRIVACY_PLACEHOLDER;
+                    } else {
+                        portfolioPctText = formatPercentNoSign(stock.actualPct);
+                    }
+                    detailRows.push(`<div class="info-row portfolio-pct">${portfolioPctText}</div>`);
                 }
 
-                const changeText = metric === 'total'
-                    ? formatPercent(stock.totalGainPct)
-                    : metric === 'dailyAmount'
-                        ? formatSignedCurrency(stock.dailyGainAmount)
-                        : metric === 'totalAmount'
-                            ? formatSignedCurrency(stock.totalGainLoss)
-                            : formatPercent(stock.dailyChange);
+                let changeText;
+                let changeClass = '';
+                if (isPartialPrivacy) {
+                    const dailyVal = Number(stock.dailyChange);
+                    changeText = formatPercent(dailyVal);
+                    if (Number.isFinite(dailyVal)) {
+                        changeClass = dailyVal >= 0 ? 'positive' : 'negative';
+                    }
+                } else if (isFullPrivacy && !isSpecial) {
+                    changeText = PRIVACY_PLACEHOLDER;
+                } else {
+                    const comparisonValueRaw = metric === 'total'
+                        ? Number(stock.totalGainPct)
+                        : metric === 'dailyAmount'
+                            ? Number(stock.dailyGainAmount)
+                            : metric === 'totalAmount'
+                                ? Number(stock.totalGainLoss)
+                                : Number(stock.dailyChange);
+                    changeText = metric === 'total'
+                        ? formatPercent(stock.totalGainPct)
+                        : metric === 'dailyAmount'
+                            ? formatSignedCurrency(stock.dailyGainAmount)
+                            : metric === 'totalAmount'
+                                ? formatSignedCurrency(stock.totalGainLoss)
+                                : formatPercent(stock.dailyChange);
+                    if (Number.isFinite(comparisonValueRaw)) {
+                        changeClass = comparisonValueRaw >= 0 ? 'positive' : 'negative';
+                    }
+                }
 
                 const comparisonValueRaw = Number(comparisonMetric);
                 const comparisonValue = Number.isFinite(comparisonValueRaw) ? comparisonValueRaw : 0;
-                const changeClass = comparisonValue >= 0 ? 'positive' : 'negative';
+                if (!changeClass && !isPartialPrivacy && !(isFullPrivacy && !isSpecial)) {
+                    changeClass = comparisonValue >= 0 ? 'positive' : 'negative';
+                }
 
                 div.innerHTML = `
           <div class="tile-overlay"></div>
           ${logoHtml}
-          <div class="symbol" style="font-size: ${symbolSize}px">${stock.symbol}</div>
+          <div class="symbol" style="font-size: ${symbolSize}px">${displaySymbol}</div>
           <div class="change ${changeClass}" style="font-size: ${changeSize}px">${changeText}</div>
           ${detailRows.join('')}
         `;
@@ -935,7 +1004,7 @@
             </div>
             <div style="display: flex; justify-content: space-between; padding: 2px 0;">
               <span style="color: #8b949e; font-size: 11px;">Portfolio %:</span>
-              <span style="color: #c9d1d9; font-weight: 600; font-size: 11px;">${stock.actualPct.toFixed(2)}%</span>
+              <span style="color: #c9d1d9; font-weight: 600; font-size: 11px;">${formatPercentNoSign(stock.actualPct)}</span>
             </div>
             <div style="display: flex; justify-content: space-between; padding: 2px 0;">
               <span style="color: #8b949e; font-size: 11px;">Unrealized Gain:</span>

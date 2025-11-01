@@ -18,7 +18,7 @@ This is a Google Apps Script project that creates a TradingView-style portfolio 
 - **Stock Names**: Tooltips now display company names (Column D) alongside ticker symbols
 - **Daily Gain Mode**: Added a “Daily $” tab that sizes tiles by absolute daily gain/loss while keeping colors tied to intraday percent moves
 - **Total Gain Mode**: Added a “Total $” tab that sizes tiles by absolute unrealised + realised gain/loss while coloring by total gain percentage
-- **Privacy Toggle**: Privacy button now cycles through Partial (showing only ticker/price/change) and Full (blank tiles/logos) modes, with tooltips disabled whenever privacy is active
+- **Privacy Toggle**: Privacy button cycles through Partial (masking totals/dollar metrics but keeping price and % change visible) and Full (masking tickers/logos, exposing only portfolio % for all holdings and price/% change exclusively for VTI & QQQM) modes; tooltips remain disabled whenever privacy is active
 
 **Technical Changes:**
 - Backend now reads columns B through AD (previously B-P) to include all market metrics
@@ -54,64 +54,56 @@ Frontend treemap rendering with tooltips
 
 The script expects specific columns in the Google Sheet (row 1 contains headers):
 
-**Columns A-N (Primary Data):**
+**Columns A-O (Primary Data):**
 - A: Last 30 days
 - B: Stock (format: "NASDAQ:AAPL", "NYSE:TSLA", etc.)
 - C: Short label
 - D: Name
 - E: Currency
 - F: Google price
-- G: Change (format: "-0.22 (0.05%)" - amount and percentage)
-- H: Shares
-- I: Change in Amount
-- J: Market value (USD)
-- K: Market value (HKD)
-- L: Cost
-- M: Cost / Shares
-- N: Portfolio %
+- G: Change (absolute amount)
+- H: Change (%) (e.g. `0.63%`)
+- I: Shares
+- J: Change in Amount
+- K: Market value (USD)
+- L: Market value (HKD)
+- M: Cost
+- N: Cost / Shares
+- O: Portfolio %
 
-**Columns O-S (Gains/Losses):**
-- O: Unrealised Gain/Loss (USD)
-- P: Unrealised Gain/Loss (%)
-- Q: Realised Gain/Loss
-- R: Dividends Collected
-- S: Total Gain/Loss
+**Columns P-T (Gains/Losses):**
+- P: Unrealised Gain/Loss (USD)
+- Q: Unrealised Gain/Loss (%)
+- R: Realised Gain/Loss
+- S: Dividends Collected
+- T: Total Gain/Loss
 
-**Columns T-AD (Market Metrics):**
-- T: Volume
-- U: Market Cap (in Mil)
-- V: Dividend Yield
-- W: PE
-- X: EPS
-- Y: 52 Week High
-- Z: 52 Week Low
-- AA: % from high
-- AB: % from low
-- AC: Beta
-- AD: YTD
+**Columns U-AE (Market Metrics):**
+- U: Volume
+- V: Market Cap (in Mil)
+- W: Dividend Yield
+- X: PE
+- Y: EPS
+- Z: 52 Week High
+- AA: 52 Week Low
+- AB: % from high
+- AC: % from low
+- AD: Beta
+- AE: YTD
 
-**Note:** The script reads columns B through AD (see code.gs:31)
+**Note:** The script reads columns B through AE (see code.gs:31)
 
 ### Data Format Details
 
 **Percentage Columns - Decimal to Percentage Conversion:**
 Several columns store percentages as decimals in Google Sheets and must be converted by multiplying by 100:
-- **Column P (Unrealised Gain/Loss %)**: 0.0044 → 0.44%
-- **Column V (Dividend Yield)**: 0.0039 → 0.39%
-- **Column AA (% from high)**: -0.0000 → -0.00%
-- **Column AB (% from low)**: 0.4281 → 42.81%
-- **Column AD (YTD)**: 0.1502 → 15.02%
+- **Column Q (Unrealised Gain/Loss %)**: 0.0044 → 0.44%
+- **Column W (Dividend Yield)**: 0.0039 → 0.39%
+- **Column AB (% from high)**: -0.0000 → -0.00%
+- **Column AC (% from low)**: 0.4281 → 42.81%
+- **Column AE (YTD)**: 0.1502 → 15.02%
 
-These conversions happen in code.gs:81, 93, 98-101.
-
-**Column G (Change) - Composite Format:**
-The Change column contains both the absolute change amount and percentage change in a single cell:
-- Format: `"-0.03 (-0.03%)"` or `"1.41 (0.73%)"`
-- Components: `"[amount] ([percentage]%)"`
-- The script extracts the percentage using regex: `/\(([+-]?\d+\.?\d*%)\)/` (see code.gs:53)
-- Example parsing:
-  - Input: `"-4.62 (-0.36%)"`
-  - Extracted: `-0.36` (percentage only, used for daily change visualization)
+These conversions happen in code.gs:94, 102-105, 109.
 
 **Column B (Stock) - Exchange Prefix Format:**
 Stock symbols include exchange prefixes:
